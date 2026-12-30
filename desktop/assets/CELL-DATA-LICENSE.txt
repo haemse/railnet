@@ -1,0 +1,20 @@
+RailNet Austrian radio-cell dataset
+
+Source: OpenCellID, https://opencellid.org/
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Mirror maintained by yuiseki:
+https://huggingface.co/datasets/yuiseki/opencellid
+https://github.com/yuiseki/opencellid
+Snapshot: 2026-10-06
+
+Changes by RailNet: filtered to MCC 232 (Austria), bounded plausible Austrian
+coordinates, converted to JSON, normalized identity fields, omitted unused
+columns. This adapted dataset remains available under CC BY-SA 4.0.
+67,330 radio cells; coordinates are community estimates, not surveyed towers.
+Several cells can belong to one physical installation. Missing entries do not
+prove missing coverage. Cell identity matching does not describe the train's
+onboard router connection.
+
+Germany (MCC 262), same source, snapshot and CC BY-SA 4.0 license.
+264,083 rows filtered to the region and converted to compact [key,lat,lon] JSON.

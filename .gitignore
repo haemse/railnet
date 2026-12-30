@@ -1,0 +1,34 @@
+desktop/node_modules/
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore
+*.jsonl
+
+# Local configuration, credentials and recordings
+.env
+.env.*
+!.env.example
+*.local.*
+/TESTBERICHT.md
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.sqlite*
+*.db
+*.gpx
+*.log
+
+# Generated outputs
+.DS_Store
+*.app/
+*.apk
+.gradle/
+.idea/
+__pycache__/
+*.pyc
+/desktop/native/bin/
+/desktop/dist/
+/work/

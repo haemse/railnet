@@ -1,0 +1,25 @@
+{
+  "name": "railnet",
+  "version": "0.9.1",
+  "description": "Lokale Live-Position vom Android-Handy auf dem Mac",
+  "main": "src/main.js",
+  "author": "RailNet Community Prototype",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "publish:local": "node scripts/publish.cjs",
+    "release:local": "npm run package && npm run publish:local",
+    "package": "electron-packager . RailNet --platform=darwin --arch=arm64 --out=../../../work/packaged.noindex --overwrite --app-bundle-id=at.railposition.desktop --ignore=\"^/test\" --icon=assets/RailNet.icns --extra-resource=native/bin/railnet-bridge --extend-info=native/info.plist --extra-resource=native/bin/wifi-permission.node"
+  },
+  "dependencies": {
+    "hyparquet": "1.31.5",
+    "hyparquet-compressors": "1.1.2",
+    "leaflet": "1.9.4",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.0",
+    "electron": "^42.2.0"
+  }
+}

@@ -1,0 +1,75 @@
+# RailNet
+
+RailNet misst, wie gut das Internet auf Zugfahrten funktioniert. Auf der Karte siehst du, wo ÖBB-WLAN oder der Handy-Hotspot stabil waren, wo es Ausfälle gab und welche Abschnitte bei früheren Fahrten aufgefallen sind. Der Schwerpunkt liegt auf dem österreichischen Bahnnetz.
+
+## Was die Vorschau kann
+
+- **Live-Karte und Fahrtaufzeichnung.** Position vom gekoppelten Android-Handy über WLAN oder Bluetooth. Im ÖBB-WLAN kann RailNet die Bordposition und, sofern verfügbar, die Zuggeschwindigkeit abrufen. Die gewählte Standortquelle ist unabhängig vom gemessenen Internetzugang.
+- **Vergleich entlang der Strecke.** Kurze HTTPS- und Durchsatztests mit einstellbarem Datenbudget. Das lokale Archiv enthält die Rohwerte. Die Qualitätskarte lässt sich nach Internetquelle filtern, bei Hotspots zusätzlich nach SIM-Anbieter, besuchtem Netz und Handymodell.
+- **Vorausschau.** Eine gespeicherte Referenzstrecke ermöglicht Warnungen vor bekannten schwachen Abschnitten. Datenlücken und geänderte Netzbedingungen begrenzen die Aussagekraft.
+- **Fahrtarchiv.** Verlauf und Einzelmessungen ansehen, Ausschnitte speichern sowie als JSONL oder GPX exportieren.
+- **Notebook-Schutz.** Fernalarm vom gekoppelten Handy und konfigurierbare Reaktionen auf Stromverlust oder das Trennen eines USB-Geräts. Bei geschlossenem Deckel kann der Mac einschlafen.
+
+Entwicklungsstand: **macOS 0.9.1** und **Android 0.9.0**. RailNet ist ein unabhängiges Projekt.
+
+## Projektstruktur
+
+| Ordner | Inhalt |
+| --- | --- |
+| [desktop](desktop/) | Electron-App, Karte und Auswertung, Swift-Helfer für Bluetooth und Alarm, macOS-Modul für WLAN |
+| [android](android/) | Java-Begleitapp für Position, Kopplung und Fernsteuerung |
+| [server](server/) | Lokaler Python-Prototyp zur Aggregation freiwilliger Beiträge |
+| [brand](brand/) | Logo und Projektgrafiken |
+
+## Lokal entwickeln
+
+### macOS
+
+Voraussetzungen sind ein Mac mit Apple Silicon, macOS ab 13, Xcode Command Line Tools und Node.js 22 mit npm. Die nativen Komponenten werden aus dem Quellcode gebaut. Das Beispiel nimmt an, dass die Node-Header neben der lokalen Node-Installation liegen.
+
+```sh
+cd desktop
+npm ci
+npm test
+
+mkdir -p native/bin
+swiftc -target arm64-apple-macosx13.0 native/RailNetBridge.swift \
+  -o native/bin/railnet-bridge \
+  -framework CoreBluetooth -framework AppKit -framework CoreAudio -framework IOKit
+NODE_INCLUDE_DIR="$(dirname "$(command -v node)")/../include/node"
+clang -arch arm64 -mmacosx-version-min=13.0 -fobjc-arc -shared \
+  -undefined dynamic_lookup -I "$NODE_INCLUDE_DIR" native/WifiPermission.m \
+  -o native/bin/wifi-permission.node \
+  -framework AppKit -framework CoreLocation -framework CoreWLAN
+
+npm start
+```
+
+Der integrierte Entwicklungsstart verwendet das lokale RailNet-Profil. Für separate Testdaten lässt sich `RAILPOSITION_DATA_DIR` auf einen eigenen Ordner setzen. Für eine App zum lokalen Testen gibt `npm run package` den Pfad des Builds aus. Die lokale Veröffentlichung über `publish:local` setzt die ursprüngliche Codex-Verzeichnisstruktur voraus.
+
+### Android
+
+Mit JDK 17, Gradle 8.13 und Android SDK 35. Android Studio kann den Ordner `android/` als Projekt öffnen. Für die Kommandozeile muss das SDK lokal konfiguriert sein.
+
+```sh
+cd android
+gradle :app:assembleDebug
+```
+
+Die Debug-APK liegt unter `app/build/outputs/apk/debug/`. Auf dem Mac **Neues Handy koppeln** auswählen und den QR-Code mit RailNet auf Android scannen. Für die erste Kopplung eignet sich der Handy-Hotspot.
+
+### Community-Server
+
+```sh
+cd server
+python3 -m unittest
+python3 server.py --db railnet.sqlite
+```
+
+Der Entwicklungsserver hört auf `127.0.0.1:48486`. Die macOS-App kann den lokalen Server für Tests verwenden. Ein öffentlicher Betrieb erfordert eine eigene Absicherung.
+
+## Daten und Karten
+
+Fahrtaufzeichnungen bleiben standardmäßig lokal. Freiwilliges Teilen sendet zusammengefasste Netzqualität zu groben Streckenbereichen an den konfigurierten Server. Kartenanbieter erhalten Anfragen für die angezeigten Kartenausschnitte. Google Maps ist optional und benötigt einen eigenen Schlüssel für die Maps JavaScript API. Der Schlüssel wird in RailNet unter **Einstellungen** gespeichert.
+
+Die mitgelieferten OpenCellID-Datensätze enthalten geschätzte Positionen von Funkzellen. Herkunft, Lizenz und Änderungen stehen in [CELL-DATA-LICENSE.txt](desktop/assets/CELL-DATA-LICENSE.txt).

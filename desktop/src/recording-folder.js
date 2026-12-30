@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path');
+// Validate all collisions before copying. Original files are intentionally retained.
+function copyTo(recordings,next){fs.accessSync(next,fs.constants.W_OK);if(next===recordings.dir)return next;const all=[...recordings.list().map(r=>[r.id,false]),...recordings.list(true).map(r=>[r.id,true])];for(const [id,deleted] of all){const from=recordings.file(id,deleted),to=path.join(next,deleted?'trash':'',id);if(fs.existsSync(to)&&!fs.readFileSync(to).equals(fs.readFileSync(from)))throw Error('Im Ziel existiert eine andere Aufzeichnung mit gleichem Namen. Bitte anderen Ordner wählen.');}for(const [id,deleted] of all){const to=path.join(next,deleted?'trash':'',id);fs.mkdirSync(path.dirname(to),{recursive:true,mode:0o700});if(!fs.existsSync(to))fs.copyFileSync(recordings.file(id,deleted),to,fs.constants.COPYFILE_EXCL);fs.chmodSync(to,0o600);}return next;}
+module.exports={copyTo};
