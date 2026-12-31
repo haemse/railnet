@@ -86,7 +86,7 @@ class Community {
       precise: true, model: false, provider: false, queue: [], purge: null };
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (saved.version === consentVersion) Object.assign(this.data, saved);
+      if (saved.version === consentVersion) Object.assign(this.data, saved, { url: saved.url || defaultUrl });
       else if (saved.url) this.data.url = defaultUrl || serverOrigin(saved.url);
     } catch {}
     this.lastStatus = 'Bereit';

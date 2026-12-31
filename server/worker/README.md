@@ -2,6 +2,8 @@
 
 Der Worker implementiert die Community-API v2. Der Python-Prototyp im übergeordneten Ordner dient als Referenz für das ursprüngliche Verfahren. Die App 0.10 verwendet v2.
 
+Die Pilot-API ist [über HTTPS erreichbar](https://railnet-community.railnet-community.workers.dev/health). Für die offizielle Mac-App ist die Serveradresse voreingestellt.
+
 ## Lokal prüfen
 
 ```sh
@@ -16,7 +18,7 @@ Der Worker hat `/health`, `/v2/enroll`, `/v2/contributions` und `/v2/coverage?re
 
 ## Erste Bereitstellung
 
-1. Im Cloudflare-Konto **Workers Free** verwenden und D1 mit EU-Jurisdiktion anlegen. Den Platzhalter `database_id` durch die ID der Datenbank ersetzen. Die ID ist eine Ressourcenkennung. Zugangsdaten kommen weder in die Konfiguration noch ins Git-Repo.
+1. Im Cloudflare-Konto **Workers Free** verwenden und D1 mit EU-Jurisdiktion anlegen. Bei einer eigenen Bereitstellung `database_id` durch die ID der eigenen Datenbank ersetzen. Die ID ist eine Ressourcenkennung. Zugangsdaten kommen weder in die Konfiguration noch ins Git-Repo.
 2. Migration mit `npx wrangler d1 migrations apply railnet-community --remote` anwenden. Beim ersten Deployment per Wrangler oder Git-Integration den Worker im Cloudflare-Konto anlegen und HTTPS unter `workers.dev` aktivieren.
 3. Workers Builds mit GitHub verbinden und den Zugriff auf `haemse/railnet` beschränken. Repository-Pfad `server/worker`, Branch `main`, Build-Befehl `npm test`, Deploy-Befehl `npx wrangler deploy`. Produktionsmigrationen vor dem jeweiligen Deploy separat anwenden. Preview-URLs sind deaktiviert.
 4. `/health` prüfen. Die HTTPS-Adresse im Client unter `desktop/src/community-endpoint.json` hinterlegen oder beim ersten Start im Feld **Pilot-Server** eintragen.
