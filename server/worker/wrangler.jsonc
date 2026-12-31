@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "railnet-community",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "aa6e873e-7d6a-48ed-911c-9f6f1d317ee7",
       "migrations_dir": "migrations"
     }
   ],
