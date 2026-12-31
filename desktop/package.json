@@ -4,7 +4,7 @@
   "description": "Lokale Live-Position vom Android-Handy auf dem Mac",
   "main": "src/main.js",
   "author": "RailNet Community Prototype",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",

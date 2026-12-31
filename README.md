@@ -69,3 +69,7 @@ Der Cloudflare Worker unter [server/worker](server/worker/) nimmt Beiträge per 
 Der erste Start erklärt Viewer, Mitmachen und Datenfreigabe. Genaue Messpositionen können beim Mitmachen an den Pilot-Server gehen. Handymodell und Mobilfunknetz sind getrennte Opt-ins. Die Community-Karte zeigt Zusammenfassungen ab drei Installationen je Rasterfeld, Quelle und Netz. [Details zu Daten und Löschung](PRIVACY.md)
 
 Die mitgelieferten OpenCellID-Datensätze enthalten geschätzte Positionen von Funkzellen. Herkunft, Lizenz und Änderungen stehen in [CELL-DATA-LICENSE.txt](desktop/assets/CELL-DATA-LICENSE.txt). Google Maps lässt sich mit einem eigenen Schlüssel optional aktivieren.
+
+## Lizenz
+
+Der RailNet-Quellcode steht unter der [MIT-Lizenz](LICENSE). Die OpenCellID-Daten behalten ihre [eigene Lizenz](desktop/assets/CELL-DATA-LICENSE.txt). Drittanbieterbibliotheken unterliegen ihren jeweiligen Lizenzen.
