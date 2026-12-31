@@ -6,7 +6,7 @@
   const layer = el('community-layer');
   const status = el('community-map-status');
   const feedback = el('community-feedback');
-  let current = null, fix = null, request = 0, lastWindow = '';
+  let current = null, fix = null, viewport = null, request = 0, lastWindow = '';
   let busy = false, firstRunShown = false;
 
   function updateForm() {
@@ -91,7 +91,7 @@
       status.textContent = !layer.checked ? 'Ausgeblendet' : 'Pilot-Server in den Einstellungen wählen.';
       return;
     }
-    const p = fix || map.getCenter();
+    const p = following && fix ? fix : viewport || fix || map.getCenter();
     const lat = Math.floor(p.lat * 111320 / 38400);
     const lon = Math.floor((p.lon ?? p.lng) * 111320 * Math.cos(p.lat * Math.PI / 180) / 38400);
     const key = [lat, lon].join(':');
@@ -116,9 +116,10 @@
   map.on('moveend', () => {
     if (!manuallyBrowsing) return;
     manuallyBrowsing = false;
-    fix = null;
+    viewport = map.getCenter();
     void refresh();
   });
+  window.railCommunityViewport = next => { viewport = next; void refresh(); };
   window.railCommunityPosition = next => { fix = next; void refresh(); };
   window.railCommunityState = receive;
   setInterval(() => { if (layer.checked) void refresh(true); }, 15 * 60000);

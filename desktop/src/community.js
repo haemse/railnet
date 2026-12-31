@@ -70,7 +70,8 @@ function sampleFor(point, choices) {
   if (choices.precise) Object.assign(sample, { lat: fix.lat, lon: fix.lon });
   const context = point.internet.quality.context;
   if (shared.source === 'phone-hotspot' && context.hotspotVerified) {
-    if (choices.provider) sample.provider = context.networkCode || context.provider || 'unknown';
+    const network = context.networkCode || context.provider || '';
+    if (choices.provider && /^\d{5,6}$/.test(network)) sample.provider = network;
     if (choices.model && context.phoneModel) sample.phoneModel = context.phoneModel;
   }
   return sample;
@@ -124,8 +125,8 @@ class Community {
         if (!/^[a-f0-9]{64}$/.test(code)) throw Error('Der Einladungscode besteht aus 64 Hex-Zeichen.');
         // Keep the installation token across offline retries and restarts, including a lost reply.
         let pending = this.data.pendingEnrollment;
-        if (!pending || pending.url !== url) {
-          pending = this.data.pendingEnrollment = { url, token };
+        if (!pending || pending.url !== url || pending.consent !== consentVersion) {
+          pending = this.data.pendingEnrollment = { url, token, consent: consentVersion };
           this.save();
         }
         const reply = await fetchJson(new URL('/v2/enroll', url), {
@@ -149,7 +150,10 @@ class Community {
         pendingEnrollment: enrolled ? null : this.data.pendingEnrollment, ...choices });
       this.save();
       this.lastStatus = mode === 'viewer' ? 'Viewer · keine Beiträge' : enrolled ? 'Pilot freigeschaltet' : 'Einladung für Uploads nötig';
-      if (changedServer) { this.regions.clear(); this.planner.clearCommunity?.(); }
+      if (changedServer) {
+        this.regions.clear();
+        this.planner.clearCommunity?.();
+      }
       this.nextSync = 0;
       this.notify();
       return this.state();

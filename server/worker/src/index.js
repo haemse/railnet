@@ -47,7 +47,9 @@ const regionOf = ([y, x]) => [Math.floor(y / 256), Math.floor(x / 256)].join(':'
 function validSample(sample, precise) {
   if (!sample || !uuidPattern.test(sample.id ?? '') || !sources.includes(sample.source)
       || !kinds.includes(sample.kind) || typeof sample.provider !== 'string'
-      || !/^[\p{L}\p{N} _.-]{1,60}$/u.test(sample.provider)) return null;
+      || !['unknown', 'ÖBB'].includes(sample.provider) && !/^\d{5,6}$/.test(sample.provider)) return null;
+  if (sample.provider === 'ÖBB' && sample.source !== 'oebb-wifi') return null;
+  if (/^\d{5,6}$/.test(sample.provider) && sample.source !== 'phone-hotspot') return null;
   if (typeof sample.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(sample.day)
       || !Number.isFinite(Date.parse(sample.day)) || day(Date.parse(sample.day)) !== sample.day
       || sample.day < cutoff() || sample.day > day(Date.now() + dayMs)) return null;
@@ -115,10 +117,10 @@ async function contribute(db, installation, request) {
 async function remove(db, installation) {
   await db.batch([
     db.prepare('INSERT OR IGNORE INTO dirty_regions SELECT DISTINCT region FROM measurements WHERE installation=?').bind(installation),
+    db.prepare('DELETE FROM snapshots WHERE region IN (SELECT DISTINCT region FROM measurements WHERE installation=?)').bind(installation),
     db.prepare('DELETE FROM measurements WHERE installation=?').bind(installation),
     db.prepare('UPDATE installations SET revoked=1 WHERE id=?').bind(installation),
-    db.prepare('DELETE FROM invites WHERE redeemed_by=?').bind(installation),
-    db.prepare('DELETE FROM snapshots WHERE region IN (SELECT region FROM dirty_regions)')
+    db.prepare('DELETE FROM invites WHERE redeemed_by=?').bind(installation)
   ]);
   return json({ deleted: true });
 }
