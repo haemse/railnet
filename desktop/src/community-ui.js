@@ -15,14 +15,13 @@
   }
   function open(firstRun) {
     if (dialog.open) return;
-    form.elements['community-mode'].value = firstRun ? 'contributor' : current.mode;
+    form.elements['community-mode'].value = firstRun && !current.needsConfirmation ? 'contributor' : current.mode;
     el('community-url').value = current.url || '';
-    el('community-precise').checked = current.precise;
     el('community-model').checked = current.model;
     el('community-provider').checked = current.provider;
     el('community-invite').value = '';
     el('community-cancel').hidden = firstRun;
-    feedback.textContent = '';
+    feedback.textContent = current.needsConfirmation ? 'Bitte bestätige deine Auswahl erneut. Beim Mitmachen werden ab jetzt genaue Koordinaten übertragen.' : '';
     updateForm();
     dialog.showModal();
   }
@@ -56,7 +55,7 @@
     feedback.textContent = 'Wird gespeichert …';
     try {
       receive(await window.rail.community({ mode: mode(), url: el('community-url').value,
-        invite: el('community-invite').value, precise: el('community-precise').checked,
+        invite: el('community-invite').value,
         model: el('community-model').checked, provider: el('community-provider').checked }));
       el('community-invite').value = '';
       dialog.close();

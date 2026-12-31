@@ -59,8 +59,11 @@ test('pilot invite, precise-track consent, separate viewer response and deletion
     }
     assert.equal((await call('/v2/enroll', 'POST', secret(), {code})).status, 403);
     const sample = { ...row, id: randomUUID() };
+    assert.equal((await upload(token, sample, false)).status, 400);
+    const coarse = { ...sample, lat:undefined, lon:undefined };
+    assert.deepEqual((await (await upload(token, coarse)).json()).rejected, [sample.id]);
     for (let retry = 0; retry < 2; retry++) {
-      const response = await upload(token, sample, i > 0);
+      const response = await upload(token, sample);
       assert.equal(response.status, 200);
       assert.deepEqual((await response.json()).accepted, [sample.id]);
     }
@@ -68,8 +71,8 @@ test('pilot invite, precise-track consent, separate viewer response and deletion
     if (i < 2) assert.deepEqual(await read(), []);
   }
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM measurements').get().n, 3);
-  assert.equal(sqlite.prepare('SELECT count(lat) AS n FROM measurements').get().n, 2);
-  assert.equal(sqlite.prepare('SELECT count(track) AS n FROM measurements').get().n, 2);
+  assert.equal(sqlite.prepare('SELECT count(lat) AS n FROM measurements').get().n, 3);
+  assert.equal(sqlite.prepare('SELECT count(track) AS n FROM measurements').get().n, 3);
   const [tile] = await read();
   assert.equal(tile.contributors, 3);
   assert.equal(tile.fair, 3);
@@ -91,8 +94,9 @@ test('daily write budget reports retry without acknowledging a discarded measure
   sqlite.prepare('INSERT INTO daily_usage VALUES (?,date(\'now\'),?)').run('*',2400);
   const id = randomUUID();
   const fix = {lat:47.81,lon:13.05};
-  const response = await call('/v2/contributions','POST',token,{v:2,precise:false,samples:[{
-    id, cell:cellOf(fix).join(':'), day:new Date().toISOString().slice(0,10), source:'oebb-wifi', provider:'ÖBB',kind:'good'
+  const response = await call('/v2/contributions','POST',token,{v:2,precise:true,samples:[{
+    ...fix, id, cell:cellOf(fix).join(':'), day:new Date().toISOString().slice(0,10), source:'oebb-wifi', provider:'ÖBB',kind:'good',
+    track:randomUUID(), trackStep:1
   }]});
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),{accepted:[],rejected:[],retry:[id]});

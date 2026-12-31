@@ -44,7 +44,7 @@ const parseCell = cell => typeof cell === 'string' && /^\d{1,6}:\d{1,6}$/.test(c
 const cellOf = ({ lat, lon }) =>
   [Math.floor(lat * 111320 / 150), Math.floor(lon * 111320 * Math.cos(lat * Math.PI / 180) / 150)];
 const regionOf = ([y, x]) => [Math.floor(y / 256), Math.floor(x / 256)].join(':');
-function validSample(sample, precise) {
+function validSample(sample) {
   if (!sample || !uuidPattern.test(sample.id ?? '') || !sources.includes(sample.source)
       || !kinds.includes(sample.kind) || typeof sample.provider !== 'string'
       || !['unknown', 'ÖBB'].includes(sample.provider) && !/^\d{5,6}$/.test(sample.provider)) return null;
@@ -58,15 +58,15 @@ function validSample(sample, precise) {
   const lat = (cell[0] + 0.5) * 150 / 111320;
   const lon = (cell[1] + 0.5) * 150 / (111320 * Math.cos(lat * Math.PI / 180));
   if (!point(lat, lon)) return null;
-  if (precise && (!point(sample.lat, sample.lon) || cellOf(sample).join(':') !== sample.cell)) return null;
+  if (!point(sample.lat, sample.lon) || cellOf(sample).join(':') !== sample.cell) return null;
   for (const [key, max] of [['medianMs', 30000], ['p95Ms', 30000], ['failureRate', 1]]) {
     if (sample[key] != null && !range(sample[key], 0, max)) return null;
   }
   if (sample.phoneModel != null && (typeof sample.phoneModel !== 'string'
       || !/^[\p{L}\p{N} ._()+/-]{1,64}$/u.test(sample.phoneModel))) return null;
-  if (precise && (!uuidPattern.test(sample.track ?? '') || !Number.isInteger(sample.trackStep)
-      || !range(sample.trackStep, 1, 100000))) return null;
-  return { ...sample, region: regionOf(cell), lat: precise ? sample.lat : null, lon: precise ? sample.lon : null };
+  if (!uuidPattern.test(sample.track ?? '') || !Number.isInteger(sample.trackStep)
+      || !range(sample.trackStep, 1, 100000)) return null;
+  return { ...sample, region: regionOf(cell) };
 }
 async function redeem(db, installation, request) {
   const body = await readJson(request);
@@ -84,7 +84,7 @@ async function redeem(db, installation, request) {
 }
 async function contribute(db, installation, request) {
   const body = await readJson(request);
-  if (body.v !== 2 || typeof body.precise !== 'boolean'
+  if (body.v !== 2 || body.precise !== true
       || !Array.isArray(body.samples) || !body.samples.length || body.samples.length > 40) {
     return json({ error: 'invalid_batch' }, 400);
   }
@@ -95,7 +95,7 @@ async function contribute(db, installation, request) {
   for (const raw of body.samples) {
     if (!uuidPattern.test(raw?.id ?? '') || unique.has(raw.id)) return json({ error: 'invalid_id' }, 400);
     unique.add(raw.id);
-    const s = validSample(raw, body.precise);
+    const s = validSample(raw);
     if (!s) {
       rejected.push(raw.id);
       continue;
@@ -103,7 +103,7 @@ async function contribute(db, installation, request) {
     ids.push(s.id);
     statements.push(db.prepare(`INSERT OR IGNORE INTO measurements VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(installation, s.id, s.region, s.cell, s.source, s.provider, s.kind, s.day,
-        s.lat, s.lon, s.medianMs ?? null, s.p95Ms ?? null, s.failureRate ?? null, s.phoneModel ?? null, body.precise ? s.track : null, body.precise ? s.trackStep : null, Date.now()));
+        s.lat, s.lon, s.medianMs ?? null, s.p95Ms ?? null, s.failureRate ?? null, s.phoneModel ?? null, s.track, s.trackStep, Date.now()));
     statements.push(db.prepare(`SELECT 1 AS present FROM measurements WHERE installation=? AND (
       id=? OR (cell=? AND source=? AND provider=? AND day=?)) LIMIT 1`)
       .bind(installation, s.id, s.cell, s.source, s.provider, s.day));

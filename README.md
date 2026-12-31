@@ -51,6 +51,8 @@ Der integrierte Entwicklungsstart verwendet das lokale RailNet-Profil. Für sepa
 
 ### Android
 
+Die Handy-App ist für Android 10 oder neuer verfügbar. Öffne die RailNet-Pilot-APK auf dem Handy und bestätige die Installation. Falls Android danach fragt, erlaube die Installation aus der App, mit der du die Datei öffnest. Du kannst die APK auch selbst bauen.
+
 Mit JDK 17, Gradle 8.13 und Android SDK 35. Android Studio kann den Ordner `android/` als Projekt öffnen. Für die Kommandozeile muss das SDK lokal konfiguriert sein.
 
 ```sh
@@ -66,7 +68,7 @@ Der Cloudflare Worker unter [server/worker](server/worker/) nimmt Beiträge per 
 
 ## Daten und Karten
 
-Der erste Start erklärt Viewer, Mitmachen und Datenfreigabe. Genaue Messpositionen können beim Mitmachen an den Pilot-Server gehen. Handymodell und Mobilfunknetz sind getrennte Opt-ins. Die Community-Karte zeigt Zusammenfassungen ab drei Installationen je Rasterfeld, Quelle und Netz. [Details zu Daten und Löschung](PRIVACY.md)
+Der erste Start erklärt die Modi und die Datenfreigabe. Beim Mitmachen gehören genaue Messpositionen zum Beitrag. Handymodell und Mobilfunknetz sind vorausgewählt und lassen sich einzeln abwählen. Im Modus **Nur ansehen** lädt RailNet keine eigenen Messpunkte hoch. Die Community-Karte zeigt Zusammenfassungen ab drei Installationen je Rasterfeld, Quelle und Netz. [Details zu Daten und Löschung](PRIVACY.md)
 
 Die mitgelieferten OpenCellID-Datensätze enthalten geschätzte Positionen von Funkzellen. Herkunft, Lizenz und Änderungen stehen in [CELL-DATA-LICENSE.txt](desktop/assets/CELL-DATA-LICENSE.txt). Google Maps lässt sich mit einem eigenen Schlüssel optional aktivieren.
 

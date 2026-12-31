@@ -1,6 +1,6 @@
 {
   "name": "railnet",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "description": "Lokale Live-Position vom Android-Handy auf dem Mac",
   "main": "src/main.js",
   "author": "RailNet Community Prototype",

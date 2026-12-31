@@ -10,8 +10,8 @@ RailNet ist eine Entwicklungsfassung für Messfahrten im österreichischen Bahnn
 | Netzanfragen und IP-Adresse | Google und Cloudflare sind Ziele kleiner HTTPS-Tests. Die Tests schicken keinen GPS-Track. |
 | Grober Kartenausschnitt zur Schienenerkennung | Overpass erhält das abgefragte Gebiet und die IP-Adresse. |
 | Community-Raster, Quelle, Qualitätsklasse, zusammengefasste Netzwerte und Messtag | Im Mitmachen-Modus auf dem Pilot-Server bei Cloudflare. Der Viewer fragt zusammengefasste Abdeckung der gewählten Region ab. |
-| Genaue Messposition und Reihenfolge innerhalb der Fahrt | Bei aktivierter Positionsfreigabe auf dem Pilot-Server. Erfasst wird eine Folge von Messpunkten mit Schienennähe oder frischen ÖBB-Borddaten, typischerweise maximal ein Punkt pro Rasterfeld, Netz und Tag je Installation. Die Option lässt sich auf grobe Rasterzellen umstellen. |
-| Handy-Modellcode, besuchtes Mobilfunknetz | Einzeln zuschaltbar und standardmäßig aus. IMEI, Seriennummer, Telefonnummer, Gerätename, SSID und Funkzellenkennung werden nicht an den Community-Server übertragen. |
+| Genaue Messposition und Reihenfolge innerhalb der Fahrt | Gehören beim Mitmachen zum Beitrag. Erfasst wird eine Folge von Messpunkten mit Schienennähe oder frischen ÖBB-Borddaten, typischerweise maximal ein Punkt pro Rasterfeld, Netz und Tag je Installation. Für die Nutzung ohne Standort-Uploads gibt es den Modus **Nur ansehen**. |
+| Handy-Modellcode, besuchtes Mobilfunknetz | Beim Mitmachen für neue Teilnehmende vorausgewählt und einzeln abwählbar. Die Übertragung erfolgt für verifizierte Handy-Hotspots, soweit die Angaben verfügbar sind. IMEI, Seriennummer, Telefonnummer, Gerätename, SSID und Funkzellenkennung werden nicht an den Community-Server übertragen. |
 
 Der Pilot kennt pro Installation eine zufällige Kennung. Er speichert deren Hash für Deduplizierung, Limits und Löschanfragen. Standortfolgen sind **pseudonym**. Auch bekannte Zugstrecken können in Kombination mit weiteren Informationen Rückschlüsse auf eine Person erlauben.
 

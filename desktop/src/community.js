@@ -4,7 +4,8 @@ const https = require('node:https');
 const http = require('node:http');
 const { contribution, cell } = require('./planner');
 
-const consentVersion = 2;
+const consentVersion = 3;
+const previousConsentVersion = 2;
 const retentionMs = 14 * 86400000;
 const defaultUrl = require('./community-endpoint.json').url;
 const randomToken = () => crypto.randomBytes(32).toString('hex');
@@ -65,9 +66,8 @@ function sampleFor(point, choices) {
   const sample = {
     id: shared.id, cell: shared.cell, day: shared.day, source: shared.source, kind: shared.kind,
     medianMs: shared.medianMs, p95Ms: shared.p95Ms, failureRate: shared.failureRate,
-    provider: shared.source === 'oebb-wifi' ? 'ÖBB' : 'unknown'
+    provider: shared.source === 'oebb-wifi' ? 'ÖBB' : 'unknown', lat: fix.lat, lon: fix.lon
   };
-  if (choices.precise) Object.assign(sample, { lat: fix.lat, lon: fix.lon });
   const context = point.internet.quality.context;
   if (shared.source === 'phone-hotspot' && context.hotspotVerified) {
     const network = context.networkCode || context.provider || '';
@@ -83,10 +83,18 @@ class Community {
     this.planner = planner;
     this.notify = notify;
     this.data = { version: 0, mode: 'viewer', url: defaultUrl, token: randomToken(), enrolled: false,
-      precise: true, model: false, provider: false, queue: [], purge: null };
+      model: true, provider: true, queue: [], purge: null };
     try {
       const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (saved.version === consentVersion) Object.assign(this.data, saved, { url: saved.url || defaultUrl });
+      if ([previousConsentVersion, consentVersion].includes(saved.version)) {
+        const { precise, ...settings } = saved;
+        Object.assign(this.data, settings, { url: saved.url || defaultUrl });
+        if (saved.mode === 'viewer' || precise === true) this.data.version = consentVersion;
+        if (saved.version === previousConsentVersion && saved.mode === 'viewer' && !saved.enrolled) {
+          this.data.model = this.data.provider = true;
+        }
+        this.data.queue = this.data.queue.filter(sample => Number.isFinite(sample.lat) && Number.isFinite(sample.lon));
+      }
       else if (saved.url) this.data.url = defaultUrl || serverOrigin(saved.url);
     } catch {}
     this.lastStatus = 'Bereit';
@@ -102,8 +110,9 @@ class Community {
     fs.renameSync(this.file + '.tmp', this.file);
   }
   state() {
-    const { version, mode, url, precise, model, provider, enrolled, queue } = this.data;
-    return { onboarded: version === consentVersion, mode, url, precise, model, provider,
+    const { version, mode, url, model, provider, enrolled, queue } = this.data;
+    return { onboarded: version === consentVersion, needsConfirmation: version === previousConsentVersion,
+      mode, url, model, provider,
       enrolled, queued: queue.length, status: this.lastStatus, pendingDeletion: !!this.data.purge };
   }
   async configure(config) {
@@ -136,10 +145,12 @@ class Community {
         enrolled = true;
       }
       this.syncController?.abort();
-      const choices = { precise: config.precise === true, model: config.model === true, provider: config.provider === true };
+      const choices = {
+        model: typeof config.model === 'boolean' ? config.model : this.data.model,
+        provider: typeof config.provider === 'boolean' ? config.provider : this.data.provider
+      };
       const queue = mode === 'viewer' || changedServer ? [] : this.data.queue.map(sample => {
         const next = { ...sample };
-        if (!choices.precise) { delete next.lat; delete next.lon; delete next.track; delete next.trackStep; }
         if (!choices.model) delete next.phoneModel;
         if (!choices.provider && next.source !== 'oebb-wifi') next.provider = 'unknown';
         return next;
@@ -168,11 +179,9 @@ class Community {
     if (!sample) return;
     const key = this.key(sample);
     if (this.seen.has(key)) return;
-    if (data.precise) {
-      if (!this.track || this.track.journeyId !== journeyId) this.track = { journeyId, id: crypto.randomUUID(), step: 0 };
-      sample.track = this.track.id;
-      sample.trackStep = ++this.track.step;
-    }
+    if (!this.track || this.track.journeyId !== journeyId) this.track = { journeyId, id: crypto.randomUUID(), step: 0 };
+    sample.track = this.track.id;
+    sample.trackStep = ++this.track.step;
     this.seen.set(key, Date.now());
     if (this.seen.size > 20000) this.seen.delete(this.seen.keys().next().value);
     data.queue = [...data.queue.filter(s => Date.parse(s.day) > Date.now() - retentionMs), sample].slice(-6000);
@@ -191,10 +200,9 @@ class Community {
         this.data.purge = null;
         this.lastStatus = 'Serverbeiträge gelöscht';
       } else {
-        const precise = this.data.precise && queue[0].lat != null;
-        const batch = queue.filter(sample => (sample.lat != null) === precise).slice(0, 40);
+        const batch = queue.slice(0, 40);
         const reply = await fetchJson(new URL('/v2/contributions', url), {
-          method: 'POST', body: { v: 2, precise, samples: batch }, token, signal: controller.signal
+          method: 'POST', body: { v: 2, precise: true, samples: batch }, token, signal: controller.signal
         });
         if (controller.signal.aborted) return;
         if (!Array.isArray(reply.accepted) || !Array.isArray(reply.rejected) || !Array.isArray(reply.retry)) throw Error('Ungültige Serverantwort.');
