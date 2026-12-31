@@ -51,7 +51,9 @@ Der integrierte Entwicklungsstart verwendet das lokale RailNet-Profil. Für sepa
 
 ### Android
 
-Die Handy-App ist für Android 10 oder neuer verfügbar. Öffne die RailNet-Pilot-APK auf dem Handy und bestätige die Installation. Falls Android danach fragt, erlaube die Installation aus der App, mit der du die Datei öffnest. Du kannst die APK auch selbst bauen.
+Die Handy-App ist für Android 10 oder neuer verfügbar. [RailNet-Pilot-APK herunterladen](https://github.com/haemse/railnet/releases/download/android-v0.10.1/RailNet-Android.apk). Öffne die Datei auf dem Handy und bestätige die Installation. Falls Android danach fragt, erlaube die Installation aus der App, mit der du die Datei öffnest. Beim Wechsel von einer lokal gebauten Debug-Version zur Pilot-APK ist eine Neuinstallation mit anschließender Kopplung erforderlich.
+
+Du kannst eine Debug-APK auch selbst bauen.
 
 Mit JDK 17, Gradle 8.13 und Android SDK 35. Android Studio kann den Ordner `android/` als Projekt öffnen. Für die Kommandozeile muss das SDK lokal konfiguriert sein.
 

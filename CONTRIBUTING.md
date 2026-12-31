@@ -13,6 +13,8 @@ RailNet richtet sich zuerst an Leute, die im Zug durch Österreich arbeiten und 
 
 Öffne ein Issue mit App-Version, Betriebssystem, Internetquelle, beobachtetem Verhalten und möglichst kurzen Schritten zum Nachstellen. Streckenabschnitt und Fahrtrichtung reichen in der Regel. Schwärze Standortverlauf, Hotspot-Namen, Kopplungscodes, Einladungen und andere private Daten.
 
-Für Codeänderungen sind kleine Pull Requests am einfachsten zu prüfen. Beschreibe den Anwendungsfall und führe die Tests des betroffenen Teils aus. Build-Schritte stehen im [README](README.md), den Umgang mit Daten beschreibt [PRIVACY.md](PRIVACY.md).
+Erstelle für Codeänderungen einen Fork und öffne daraus einen Pull Request gegen `main`. Beschreibe den Anwendungsfall und führe die Tests des betroffenen Teils aus. Build-Schritte stehen im [README](README.md), den Umgang mit Daten beschreibt [PRIVACY.md](PRIVACY.md).
+
+Für Tests des Community-Servers verwende [Wrangler mit einer lokalen D1-Datenbank](server/worker/README.md) und synthetische Messpunkte. Der reguläre Testlauf braucht weder Zugang zum Pilot-Server noch echte Fahrtdaten. Der Projektbetrieb prüft Änderungen vor dem Merge. Ein Merge von Servercode in `main` kann automatisch den Pilot-Worker aktualisieren. Offizielle Android-Updates werden separat mit dem beim Projektbetrieb verwahrten Schlüssel signiert.
 
 Sicherheitsprobleme und versehentlich geteilte persönliche Daten bitte privat melden. [Hinweise zur Meldung](SECURITY.md)
