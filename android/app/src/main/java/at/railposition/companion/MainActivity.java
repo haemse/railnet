@@ -162,7 +162,15 @@ if(SystemClock.elapsedRealtime()-providerCheckedAt>5000)updateProviderStatus();i
         box.addView(text("Namen bleiben lokal. Änderungen an Notebooknamen hier gelten nur auf diesem Handy.",12,muted));
         devicesDialog=new AlertDialog.Builder(this).setTitle("RailNet · Geräte").setView(scroll).setPositiveButton("Fertig",null).show();
     }
+    void showFirstStartPrivacy(){
+        if(getSharedPreferences("privacy",0).getBoolean("communityInfoV2",false))return;
+        new AlertDialog.Builder(this).setTitle("RailNet und deine Daten")
+            .setMessage("Dein Handy sendet Standort und freigegebene Mobilfunkdaten an das gekoppelte Notebook. Die App auf dem Mac speichert Fahrt und Messwerte lokal. Dort wählst du Nur ansehen oder Mitmachen und legst fest, ob genaue Positionen, Handy-Modell oder Mobilfunknetz an den Community-Server gehen dürfen. Für Beiträge brauchst du eine Einladung.")
+            .setCancelable(false).setPositiveButton("Verstanden",(dialog,which)->{
+                getSharedPreferences("privacy",0).edit().putBoolean("communityInfoV2",true).apply();
+            }).show();
+    }
     void message(String title,String body){new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();}
-    @Override protected void onResume(){super.onResume();updateProviderStatus();GuardService.uiVisible=true;GuardService.measureSignal=signalToggle.isChecked();handler.post(refresh);if(!autoAttempted&&!GuardService.running&&getSharedPreferences("pairing",0).contains("config")&&getSharedPreferences("guard",0).getBoolean("autoReconnect",true)){autoAttempted=true;beginGuard();}}
+    @Override protected void onResume(){super.onResume();showFirstStartPrivacy();updateProviderStatus();GuardService.uiVisible=true;GuardService.measureSignal=signalToggle.isChecked();handler.post(refresh);if(!autoAttempted&&!GuardService.running&&getSharedPreferences("pairing",0).contains("config")&&getSharedPreferences("guard",0).getBoolean("autoReconnect",true)){autoAttempted=true;beginGuard();}}
     @Override protected void onPause(){GuardService.uiVisible=false;handler.removeCallbacks(refresh);super.onPause();}
 }

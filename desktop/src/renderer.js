@@ -44,6 +44,7 @@ function tip(text){
 function inspectLine(line,lat,lon){
  if(!line)return tip('');
  const title=RailQuality.labels[line.kind];
+ if(line.community)return tip('Community · '+title+' · '+line.contributors+' Installationen\n'+sources[line.source]+' · '+line.provider);
  if(line.rides){
   return tip('Frühere Fahrten · '+title+'\n'+line.rides+' Fahrt(en) · '+line.count+' Tests · '+line.fail+' Fehler'+
    (line.median!=null?' · Median '+Math.round(line.median)+' ms':'')+'\n'+line.sources.map(v=>sources[v]).join(', ')+
@@ -75,12 +76,14 @@ function drawTrail(){
  trail.clearLayers();liveSegments=RailQuality.segments(rawPoints,qualityProfile,true);
  if(preferences?.provider!=='google')for(const s of liveSegments)drawLine(s,trail,false);
 }
-function sendPast(){googlePort?.postMessage({type:'coverage',lines:priorLines.map(({points,color})=>({points,color})),fit:!latest});}
+let communityLines=[];
+function allPast(){return [...priorLines,...communityLines];}
+function sendPast(){googlePort?.postMessage({type:'coverage',lines:allPast().map(({points,color})=>({points,color})),fit:!latest&&priorLines.length>0});}
 function drawPast(){
  past.clearLayers();
  if(preferences?.provider==='google')sendPast();
  else{
-  for(const s of priorLines)drawLine(s,past,true);
+  for(const s of allPast())drawLine(s,past,true);
   if(!latest&&priorLines.length)map.fitBounds(priorLines.flatMap(s=>s.points),{padding:[35,35],maxZoom:14});
  }
 }
@@ -132,6 +135,7 @@ map.getContainer().addEventListener('wheel',()=>{following=false;followUi();},{p
 $('follow-setting').onchange=()=>{following=$('follow-setting').checked;followUi();if(following&&latest){map.panTo([latest.fix.lat,latest.fix.lon]);sendGooglePosition();}};
 $('follow').onclick=()=>{following=true;followUi();if(latest&&preferences?.provider==='google'){sendGooglePosition();return;}if(latest)map.setView([latest.fix.lat,latest.fix.lon],Math.max(14,map.getZoom()),{animate:true});};
 function position(p,history=false){
+  window.railCommunityPosition?.(p.fix);
   latest=p;localCoverage();followUi();const f=p.fix,xy=[f.lat,f.lon];$('empty').hidden=true;
   if(!marker){marker=L.marker(xy,{icon:icon(false),interactive:false}).addTo(map);circle=L.circle(xy,{radius:f.accuracyM||0,weight:1,color:'#178873',fillOpacity:.09,interactive:false}).addTo(map);}
   else {marker.setLatLng(xy);circle.setLatLng(xy);circle.setRadius(f.accuracyM||0);}
@@ -200,7 +204,7 @@ async function startGoogle(mode){
  const generation=++googleGeneration;try{
   const c=await window.rail.googleConfig();if(generation!==googleGeneration||preferences?.provider!=='google')return;
   const frame=$('google-frame');frame.hidden=false;$('google-error').hidden=true;
-  frame.onload=()=>{if(generation!==googleGeneration)return;const pair=new MessageChannel();googlePort=pair.port1;googlePort.onmessage=async e=>{const d=e.data;if(d.type==='created'&&['dynamic','immersive'].includes(d.sku)){googleState=await window.rail.googleCreated(d.sku);renderGoogleUsage();}if(d.type==='manual'){following=false;followUi();}if(d.type==='inspect')inspectLine((d.old?priorLines:liveSegments)[d.index],d.lat,d.lon);if(d.type==='tower-warning'){$('tower-warning').textContent=d.message;$('tower-warning').hidden=!d.message;}if(d.type==='ready'){googleError();sendGooglePosition();sendPast();googlePort?.postMessage({type:'towers',rows:towerState.rows,handover:towerState.handover});}if(d.type==='error')googleError(d.message);};frame.contentWindow.postMessage({type:'railnet-connect',key:c.key,mode},c.origin,[pair.port2]);};
+  frame.onload=()=>{if(generation!==googleGeneration)return;const pair=new MessageChannel();googlePort=pair.port1;googlePort.onmessage=async e=>{const d=e.data;if(d.type==='created'&&['dynamic','immersive'].includes(d.sku)){googleState=await window.rail.googleCreated(d.sku);renderGoogleUsage();}if(d.type==='manual'){following=false;followUi();}if(d.type==='inspect')inspectLine((d.old?allPast():liveSegments)[d.index],d.lat,d.lon);if(d.type==='tower-warning'){$('tower-warning').textContent=d.message;$('tower-warning').hidden=!d.message;}if(d.type==='ready'){googleError();sendGooglePosition();sendPast();googlePort?.postMessage({type:'towers',rows:towerState.rows,handover:towerState.handover});}if(d.type==='error')googleError(d.message);};frame.contentWindow.postMessage({type:'railnet-connect',key:c.key,mode},c.origin,[pair.port2]);};
   frame.src=c.origin+'/map.html';
  }catch(e){if(generation===googleGeneration&&preferences?.provider==='google')googleError(e.message.replace(/^Error invoking remote method '[^']+': Error: /,''));}
 }
@@ -250,18 +254,16 @@ function guardOverview(g){
  if(alarmStarted){panel.open=true;panel.querySelector('.guard-body').scrollTop=0;}
 }
 function renderExtras(s){
+ if(s.community)window.railCommunityState?.(s.community);
  extraState={...extraState,...s};if(s.networkChanged)$('provider').textContent='Netzwerkwechsel · RailNet prüft die Verbindung automatisch.';const m=s.measurement;if(m){const q=m.quality,kind=m.enabled?RailQuality.classify(q,qualityProfile):'unknown';$('quality-title').textContent=RailQuality.labels[kind];$('quality-title').style.color=RailQuality.colors[kind];$('quality-values').textContent=q?`HTTPS Median ${q.medianMs??'—'} ms · p95 ${q.p95Ms??'—'} ms · Streuung ${q.jitterMs??'—'} ms · Fehler ${Math.round((q.failureRate||0)*100)} % · ${q.samples} Anfragen`+(q.download?` · Kurztransfer ${q.download.mbps} Mbit/s (${Math.round((Date.now()-q.download.atMs)/1000)} s alt)`:''):'';$('measure').textContent=m.enabled?'Messung stoppen':'Messung starten';$('measure-budget').textContent=budgetText(m);if(!$('settings-dialog').open){$('measure-auto').checked=m.autoStart;$('measure-limit').value=m.budgetMiB;}$('measure-settings-status').textContent=budgetText(m);}
  if(s.plan){$('plan-status').textContent=s.plan.reason+(s.plan.routeName?' · Referenz gespeichert · offline verfügbar':'')+(s.plan.intensive?' · erhöhte Messdichte geplant':'');}
  if(!s.oebb)$('train-details').textContent='Keine aktuellen ÖBB-Borddaten.';else $('train-details').textContent=`ÖBB: ${s.oebb.speedKmh??'—'} km/h · Abweichung Handy ${s.oebb.phoneDifferenceM??'—'} m · GPS ${s.oebb.gpsError||'abgerufen'} · unverändert seit ${Math.round((Date.now()-s.oebb.unchangedSinceMs)/1000)} s. Zeitstempel und Genauigkeit der Quelle unbekannt.`;
  if(s.latest?.network?.radio){const r=s.latest.network.radio;$('radio-details').textContent=`Datenfunk: ${r.dataRat||'unbekannt'} · Alter ${r.snapshotAgeMs==null?'?':Math.round(r.snapshotAgeMs/1000)} s\n`+JSON.stringify(r.servingCells,null,2)+'\nFunkzellenkennung ist keine Mastkoordinate.';}
- if(s.community){$('community-status').textContent=`${s.community.status} · ${s.community.queued} wartende Beiträge`;$('community-enable').textContent=s.community.enabled?'Server speichern / Teilen aktiv':'Mit diesem Server teilen';if(document.activeElement!==$('community-url'))$('community-url').value=s.community.url;}
  if(s.guard){window.renderGuard(s.guard);guardOverview(s.guard);}
 }
 $('measure').onclick=()=>window.rail.measurement(!extraState.measurement?.enabled);
 $('quality-profile').onchange=()=>{qualityProfile=$('quality-profile').value;drawTrail();sendGooglePosition();renderExtras(extraState);renderKey();loadPast();};
 $('route-clear').onclick=()=>window.rail.routeClear();
-$('community-enable').onclick=async()=>{try{await window.rail.community({enabled:true,url:$('community-url').value});state(await window.rail.state());}catch(e){$('community-status').textContent=e.message;}};
-$('community-disable').onclick=async()=>{await window.rail.community({enabled:false});state(await window.rail.state());};
 $('devices-open').onclick=()=>$('settings-open').click();
 
 function renderConnections(){

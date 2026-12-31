@@ -1,2 +1,71 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');const {Community}=require('../src/community');
-test('offline outbox persists and removes only acknowledged contributions; disabling sharing clears it',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'railnet-community-'));let merged;const c=new Community(path.join(dir,'c.json'),{merge:v=>merged=v});const srv=http.createServer((req,res)=>{let body='';req.on('data',d=>body+=d);req.on('end',()=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(req.method==='POST'?{accepted:JSON.parse(body).samples.slice(0,1).map(s=>s.id)}:{v:1,cells:{sample:{counts:{poor:1},updatedMs:Date.now(),contributors:1}}}));});});try{assert.equal(c.state().enabled,false);await new Promise(r=>srv.listen(0,'127.0.0.1',r));c.data.url='http://127.0.0.1:'+srv.address().port;c.data.enabled=true;c.data.queue=[{id:'first'},{id:'second'}];c.save();await c.sync();assert.deepEqual(c.data.queue,[{id:'second'}]);assert.ok(merged.sample);const restored=new Community(c.file,{merge:()=>{}});assert.equal(restored.state().queued,1);restored.configure({enabled:false});assert.equal(restored.state().queued,0);restored.close();assert.throws(()=>c.configure({enabled:true,url:'http://public.example'}));}finally{c.close();srv.close();fs.rmSync(dir,{recursive:true});}});
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { Community, sampleFor } = require('../src/community');
+const { randomUUID } = require('node:crypto');
+
+function location() {
+  const now = Date.now();
+  const fix = {lat:48.2,lon:16.3,accuracyM:5};
+  return {fix, receivedAtMs:now, ageAtReceiptMs:20, internet:{quality:{
+    atMs:now, probeFix:fix, samples:3, medianMs:150, jitterMs:10, consecutiveFailures:0, failureRate:0,
+    last:{ok:true,ms:150},context:{source:'phone-hotspot',hotspotVerified:true,networkCode:'23205',phoneModel:'Example A'}
+  }}};
+}
+
+test('consent, invitation, offline queue, viewer mode and deletion', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'railnet-community-'));
+  const c = new Community(path.join(folder, 'config.json'), {});
+  const calls = [];
+  const server = http.createServer(async (req,res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : null;
+    calls.push({url:req.url, method:req.method, body});
+    const result = req.url === '/v2/enroll' ? {enrolled:true} : req.method === 'DELETE' ? {deleted:true} :
+      {accepted:body.samples.map(row=>row.id),rejected:[],retry:[]};
+    res.end(JSON.stringify(result));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  try {
+    const url = 'http://127.0.0.1:' + server.address().port;
+    const evidence = {railDistanceM:12};
+    c.add(location(),evidence);
+    assert.equal(c.state().queued,0);
+    await c.configure({mode:'contributor',url,precise:true});
+    c.add(location(),evidence);
+    assert.equal(c.state().queued,0);
+    await c.configure({mode:'contributor',url,invite:'a'.repeat(64),precise:true});
+    c.add(location(),evidence,randomUUID());
+    assert.equal(c.state().queued,1);
+    const restored = new Community(c.file,{});
+    assert.equal(restored.state().queued,1);
+    await restored.sync();
+    assert.equal(restored.state().queued,0);
+    const upload = calls.at(-1).body;
+    assert.equal(upload.precise,true);
+    assert.equal(upload.samples[0].lat,48.2);
+    assert.equal(upload.samples[0].trackStep,1);
+    assert.equal(upload.samples[0].phoneModel,undefined);
+    assert.equal(upload.samples[0].provider,'unknown');
+    await restored.configure({mode:'viewer',url});
+    restored.add(location(),evidence);
+    await restored.sync();
+    assert.equal(calls.length,2);
+    await restored.erase();
+    assert.equal(calls.at(-1).method,'DELETE');
+    assert.equal(restored.state().enrolled,false);
+  } finally { c.close(); server.close(); fs.rmSync(folder,{force:true,recursive:true}); }
+});
+
+test('measurement away from a rail route is skipped and optional fields are gated', () => {
+  const p = location();
+  assert.equal(sampleFor({...p,railEvidence:{railDistanceM:500}},{precise:true}),null);
+  const s = sampleFor({...p,railEvidence:{railDistanceM:20}},{precise:false,model:true,provider:true});
+  assert.equal(s.lat,undefined);
+  assert.equal(s.phoneModel,'Example A');
+  assert.equal(s.provider,'23205');
+});

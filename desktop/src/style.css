@@ -173,3 +173,15 @@ body>header{position:relative;z-index:1500}
 #guard-trigger-feedback{color:var(--accent)}
 .guard-body #power-status:not(:empty){border-top:1px solid var(--line);margin:12px 0 0;padding-top:10px}
 .keyboard-tip{position:fixed;z-index:10000;max-width:min(310px,calc(100vw - 16px));pointer-events:none;background:#163b34;color:white;padding:9px 12px;font-size:12px;line-height:1.45;border-radius:9px;box-shadow:0 3px 12px #112d2533;white-space:normal}
+
+#community-dialog{width:min(650px,calc(100vw - 32px));max-height:90vh;padding:0;background:var(--paper)}
+#community-dialog .dialog-top{position:sticky;top:0;padding:16px 22px;background:var(--paper);border-bottom:1px solid var(--line);z-index:1}
+#community-dialog h2{margin:4px 0}
+#community-form{padding:14px 22px 18px;font-size:13px;line-height:1.55}
+.community-modes{padding:0;border:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.community-modes legend{font-weight:600;margin-bottom:4px}
+.community-modes label{display:flex;align-items:flex-start;gap:7px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.community-modes label:has(input:checked){background:#e8f4eb;border-color:#76aa98}
+.community-modes small{display:block;color:var(--muted)}
+.community-submit{display:flex;justify-content:flex-end;gap:8px}
+.community-submit button{width:auto;margin:0}

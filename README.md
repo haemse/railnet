@@ -1,5 +1,7 @@
 # RailNet
 
+![RailNet-Logo](brand/railnet.png)
+
 RailNet misst, wie gut das Internet auf Zugfahrten funktioniert. Auf der Karte siehst du, wo ÖBB-WLAN oder der Handy-Hotspot stabil waren, wo es Ausfälle gab und welche Abschnitte bei früheren Fahrten aufgefallen sind. Der Schwerpunkt liegt auf dem österreichischen Bahnnetz.
 
 ## Was die Vorschau kann
@@ -10,7 +12,7 @@ RailNet misst, wie gut das Internet auf Zugfahrten funktioniert. Auf der Karte s
 - **Fahrtarchiv.** Verlauf und Einzelmessungen ansehen, Ausschnitte speichern sowie als JSONL oder GPX exportieren.
 - **Notebook-Schutz.** Fernalarm vom gekoppelten Handy und konfigurierbare Reaktionen auf Stromverlust oder das Trennen eines USB-Geräts. Bei geschlossenem Deckel kann der Mac einschlafen.
 
-Entwicklungsstand: **macOS 0.9.1** und **Android 0.9.0**. RailNet ist ein unabhängiges Projekt.
+RailNet ist ein unabhängiges Projekt für Menschen, die im Zug arbeiten. Der Community-Pilot startet mit Einladungen. Die Viewer-Funktionen brauchen keine Einladung. [Mitmachen und Fehler melden](CONTRIBUTING.md) · [Daten und Datenschutz](PRIVACY.md)
 
 ## Projektstruktur
 
@@ -60,16 +62,10 @@ Die Debug-APK liegt unter `app/build/outputs/apk/debug/`. Auf dem Mac **Neues Ha
 
 ### Community-Server
 
-```sh
-cd server
-python3 -m unittest
-python3 server.py --db railnet.sqlite
-```
-
-Der Entwicklungsserver hört auf `127.0.0.1:48486`. Die macOS-App kann den lokalen Server für Tests verwenden. Ein öffentlicher Betrieb erfordert eine eigene Absicherung.
+Der Cloudflare Worker unter [server/worker](server/worker/) nimmt Beiträge per Einladung an und liefert regionale Qualitätswerte aus D1. Der [Pilot-Leitfaden](server/worker/README.md) beschreibt lokalen Start, Bereitstellung und Einladungen. Der Python-Prototyp ist weiterhin im Ordner [server](server/).
 
 ## Daten und Karten
 
-Fahrtaufzeichnungen bleiben standardmäßig lokal. Freiwilliges Teilen sendet zusammengefasste Netzqualität zu groben Streckenbereichen an den konfigurierten Server. Kartenanbieter erhalten Anfragen für die angezeigten Kartenausschnitte. Google Maps ist optional und benötigt einen eigenen Schlüssel für die Maps JavaScript API. Der Schlüssel wird in RailNet unter **Einstellungen** gespeichert.
+Der erste Start erklärt Viewer, Mitmachen und Datenfreigabe. Genaue Messpositionen können beim Mitmachen an den Pilot-Server gehen. Handymodell und Mobilfunknetz sind getrennte Opt-ins. Die Community-Karte zeigt Zusammenfassungen ab drei Installationen je Rasterfeld, Quelle und Netz. [Details zu Daten und Löschung](PRIVACY.md)
 
-Die mitgelieferten OpenCellID-Datensätze enthalten geschätzte Positionen von Funkzellen. Herkunft, Lizenz und Änderungen stehen in [CELL-DATA-LICENSE.txt](desktop/assets/CELL-DATA-LICENSE.txt).
+Die mitgelieferten OpenCellID-Datensätze enthalten geschätzte Positionen von Funkzellen. Herkunft, Lizenz und Änderungen stehen in [CELL-DATA-LICENSE.txt](desktop/assets/CELL-DATA-LICENSE.txt). Google Maps lässt sich mit einem eigenen Schlüssel optional aktivieren.

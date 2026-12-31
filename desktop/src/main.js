@@ -15,7 +15,7 @@ const {Preferences}=require('./preferences');const {Journey}=require('./journey'
 const {Guard}=require('./guard');let guard;const {Towers}=require('./towers');let towers;
 const {Measurements,routeId}=require('./measurements');const {Recordings}=require('./recordings');const {Planner}=require('./planner');const {Oebb}=require('./oebb');const {Community}=require('./community');
 let wifiMonitor,wifiPolicy,startPopup;
-let networkTimer,networkChanged=false,measurements,recordings,planner,oebb,community,warningPopup,lastWarned=new Map(),lastWarningMs=0;
+let communityTimer,networkTimer,networkChanged=false,measurements,recordings,planner,oebb,community,warningPopup,lastWarned=new Map(),lastWarningMs=0;
 function selectedLocation(){return Internet.locationFor(prefs?.value.locationMode,internetSource,oebb?.latest);}
 function matchesContext(q,cx){
  return q&&['source','provider','expectedRouteId','simCode','simCarrier','phoneModel'].every(k=>q.context[k]===cx[k]);
@@ -131,7 +131,7 @@ function receivePhone(raw,req=null){
           const serving=require('./towers').servingKeys(point);point.cellSites=towers.lookup(serving).map(r=>({...r,serving:true,coordinatesEstimated:true}));
           const latestQuality=measurements.latest,cx=context(),q=matchesContext(latestQuality,cx)?latestQuality:null;point.internet={...context(),attribution:internetDetection.source===internetSource?'automatic':internetSource==='unknown'?'unknown':'user-confirmed',detectionReason:internetDetection.reason,qualityMeasured:!!q&&Date.now()-q.atMs<20000,quality:q&&Date.now()-q.atMs<20000?q:null};
           if(oebb.latest&&Date.now()-oebb.latest.queriedAtMs<10000)point.train=oebb.latest;
-          if(point.selected){recordingPolicy.location(point);acceptSelected(point);}else{if(recordingPolicy.data.phase==='running')recordingPolicy.detector.observe(point,point.railEvidence);recordingPolicy.append({...point,type:'location-source',selected:false});}syncRecording();if(recordingPolicy.data.phase==='running')community.add(point);warn();
+          if(point.selected){recordingPolicy.location(point);acceptSelected(point);}else{if(recordingPolicy.data.phase==='running')recordingPolicy.detector.observe(point,point.railEvidence);recordingPolicy.append({...point,type:'location-source',selected:false});}syncRecording();warn();
 
           if(point.selected)broadcast('location',point);
           updateTray();
@@ -167,10 +167,15 @@ app.whenReady().then(()=>{
     {type:'separator'},{label:'Beenden',click:()=>{quitting=true;app.quit();}}
   ]));});
   Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'RailNet',submenu:[{label:'Karte öffnen',click:show},{type:'separator'},{label:'Beenden',accelerator:'Cmd+Q',click:()=>{quitting=true;app.quit();}}]},{label:'Bearbeiten',submenu:[{role:'copy'},{role:'paste'},{role:'selectAll'}]},{label:'Ansicht',submenu:[{role:'togglefullscreen'}]}]));
-  recordings=new Recordings(prefs.value.recordingsDirectory||path.join(app.getPath('userData'),'recordings'));railContext=new RailContext(path.join(app.getPath('userData'),'rail-context.json'));planner=new Planner(path.join(app.getPath('userData'),'coverage.json'));community=new Community(path.join(app.getPath('userData'),'community.json'),planner);
-  clearInterval(community.timer);community.timer=setInterval(()=>{if(recordingPolicy?.data.phase==='running')void community.sync();},60000);community.timer.unref();
+  recordings=new Recordings(prefs.value.recordingsDirectory||path.join(app.getPath('userData'),'recordings'));railContext=new RailContext(path.join(app.getPath('userData'),'rail-context.json'));planner=new Planner(path.join(app.getPath('userData'),'coverage.json'));community=new Community(path.join(app.getPath('userData'),'community.json'),planner,()=>broadcast('status',{...status(),trail:undefined}));
+  communityTimer=setInterval(()=>void community.sync(),60000);communityTimer.unref();
   recordingPolicy=new Journey({recordings,file:path.join(app.getPath('userData'),'journey.json'),preferences:prefs,onStop:id=>{try{planner.learn(recordings.read(id));}catch(e){console.error('Aufzeichnung gespeichert; Abdeckungslernen fehlgeschlagen:',e.message);}}});
-  measurements=new Measurements(context,q=>{if(q)recordingPolicy.append({type:'measurement',atMs:q.atMs,internet:{...q.context,quality:q},raw:{v:2,https:q.last,transfer:q.transfer,probeFix:q.probeFix},journey:recordingPolicy.metadata()});broadcast('status',{...status(),trail:undefined});},plan,()=>activeLatest&&!activeLatest.fix.isMock&&!(activeLatest.fix.accuracyM>100)&&Date.now()-activeLatest.receivedAtMs+(activeLatest.ageAtReceiptMs||0)<5000?{lat:activeLatest.fix.lat,lon:activeLatest.fix.lon}:null,path.join(app.getPath('userData'),'measurement-budget.json'));oebb=new Oebb(()=>recordingPolicy.data.phase==='running'&&(internetSource==='oebb-wifi'||(onboardLocal&&internetSource==='unknown')),()=>store.latest&&Date.now()-store.latest.receivedAtMs<5000?store.latest.fix:null,t=>{if(!t.gpsError&&onboardLocal&&internetSource!=='phone-hotspot'){internetDetection={source:'oebb-wifi',reason:'Lokale ÖBB-Bord-API liefert gültige Zugdaten'};if(internetSource!=='oebb-wifi'){internetSource='oebb-wifi';measurements.invalidate();}}recordingPolicy.trainData(t);if(selectedLocation()==='oebb'&&!t.gpsError){const p=oebbPoint(t);recordingPolicy.location(p);acceptSelected(p);broadcast('location',p);}syncRecording();});
+  measurements=new Measurements(context,q=>{if(q&&recordingPolicy.data.phase==='running'&&activeLatest&&q.probeFix){
+    const board=oebb?.latest;
+    const onboard=q.context.source==='oebb-wifi'&&board&&!board.gpsError&&Date.now()-board.queriedAtMs<10000&&require('./quality').distance(q.probeFix,board)<300;
+    community.add({...activeLatest,internet:{quality:q}},{...railContext.evidence(q.probeFix),onboard},recordingPolicy.data.id);
+   }
+   if(q)recordingPolicy.append({type:'measurement',atMs:q.atMs,internet:{...q.context,quality:q},raw:{v:2,https:q.last,transfer:q.transfer,probeFix:q.probeFix},journey:recordingPolicy.metadata()});broadcast('status',{...status(),trail:undefined});},plan,()=>activeLatest&&!activeLatest.fix.isMock&&!(activeLatest.fix.accuracyM>100)&&Date.now()-activeLatest.receivedAtMs+(activeLatest.ageAtReceiptMs||0)<5000?{lat:activeLatest.fix.lat,lon:activeLatest.fix.lon}:null,path.join(app.getPath('userData'),'measurement-budget.json'));oebb=new Oebb(()=>recordingPolicy.data.phase==='running'&&(internetSource==='oebb-wifi'||(onboardLocal&&internetSource==='unknown')),()=>store.latest&&Date.now()-store.latest.receivedAtMs<5000?store.latest.fix:null,t=>{if(!t.gpsError&&onboardLocal&&internetSource!=='phone-hotspot'){internetDetection={source:'oebb-wifi',reason:'Lokale ÖBB-Bord-API liefert gültige Zugdaten'};if(internetSource!=='oebb-wifi'){internetSource='oebb-wifi';measurements.invalidate();}}recordingPolicy.trainData(t);if(selectedLocation()==='oebb'&&!t.gpsError){const p=oebbPoint(t);recordingPolicy.location(p);acceptSelected(p);broadcast('location',p);}syncRecording();});
   towers=new Towers(path.join(app.getPath('userData'),'towers.json'),{autoStart:false});
   if(recordingPolicy.data.phase!=='idle'){
     for(const id of recordingPolicy.data.files.slice().reverse()){
@@ -252,7 +257,7 @@ app.whenReady().then(()=>{
   },3000).unref();
   setInterval(()=>{recordingPolicy.tick();syncRecording();if(recordingPolicy.data.phase!=='idle'||win?.isVisible())broadcast('status',{...status(),trail:undefined});},2000).unref();
 });
-app.on('before-quit',()=>{quitting=true;googleKeyLoader.cancel();wifiMonitor?.close();clearInterval(networkTimer);server?.close();googleServer?.close();measurements?.close();oebb?.close();community?.close();guard?.close();recordingPolicy?.close();recordings?.stop();});
+app.on('before-quit',()=>{quitting=true;googleKeyLoader.cancel();wifiMonitor?.close();clearInterval(networkTimer);server?.close();googleServer?.close();measurements?.close();oebb?.close();clearInterval(communityTimer);community?.close();guard?.close();recordingPolicy?.close();recordings?.stop();});
 app.on('activate',()=>{if(app.isReady())show();});
 app.on('window-all-closed',()=>{});
 ipcMain.handle('state',()=>status());
@@ -315,6 +320,8 @@ ipcMain.handle('recording-delete',(_,id)=>require('./archive-delete').confirmDel
 ipcMain.handle('route-clear',()=>{planner.clear();broadcast('status',{...status(),trail:undefined});});
 ipcMain.handle('community',(_,config)=>community.configure(config));
 ipcMain.handle('community-sync',()=>community.sync());
+ipcMain.handle('community-erase',()=>community.erase());
+ipcMain.handle('community-coverage',(_,fix)=>community.coverage(fix));
 ipcMain.handle('guard-command',(_,c)=>guard.command(c));
 ipcMain.handle('wifi-authorize',()=>{if(!prefs.value.wifiSuggestions)throw Error('Aktiviere zuerst die WLAN-Vorschläge.');wifiMonitor.authorize();return wifiMonitor.state();});
 ipcMain.handle('wifi-scan',()=>{wifiMonitor.scan();return wifiMonitor.state();});
@@ -329,7 +336,7 @@ ipcMain.handle('wifi-suggestion',async(_,command)=>{
 ipcMain.handle('warning-close',()=>warningPopup?.hide());
 ipcMain.handle('warning-main',()=>{warningPopup?.hide();show();});
 ipcMain.handle('clear',()=>{store.reset();broadcast('reset',{});});
-ipcMain.handle('external',(_,url)=>{if(['https://opencellid.org/','https://creativecommons.org/licenses/by-sa/4.0/','https://huggingface.co/datasets/yuiseki/opencellid','https://www.openstreetmap.org/copyright','https://www.openstreetmap.org','https://leafletjs.com/','https://basemap.at/','https://developers.google.com/maps/billing-and-pricing/pricing','https://console.cloud.google.com/google/maps-apis/metrics','https://console.cloud.google.com/billing','https://console.cloud.google.com/google/maps-apis/credentials','https://developers.google.com/maps/documentation/javascript/get-api-key'].includes(url))shell.openExternal(url);});
+ipcMain.handle('external',(_,url)=>{if(['https://github.com/haemse/railnet/blob/main/PRIVACY.md','https://opencellid.org/','https://creativecommons.org/licenses/by-sa/4.0/','https://huggingface.co/datasets/yuiseki/opencellid','https://www.openstreetmap.org/copyright','https://www.openstreetmap.org','https://leafletjs.com/','https://basemap.at/','https://developers.google.com/maps/billing-and-pricing/pricing','https://console.cloud.google.com/google/maps-apis/metrics','https://console.cloud.google.com/billing','https://console.cloud.google.com/google/maps-apis/credentials','https://developers.google.com/maps/documentation/javascript/get-api-key'].includes(url))shell.openExternal(url);});
 
 ipcMain.handle('preferences',(_,v)=>{const before=selectedLocation();prefs.update(v||{});wifiMonitor?.configure(prefs.value.wifiSuggestions&&recordingPolicy.data.phase==='idle');if(!prefs.value.wifiSuggestions)wifiPolicy?.clear();if(before!==selectedLocation())recordingPolicy.event('location-source-changed');broadcast('status',{...status(),trail:undefined});return prefs.value;});
 ipcMain.handle('rename-device',(_,id,name)=>{prefs.rename(id,name);if(store.latest?.device?.id===id)store.latest.device.name=prefs.value.devices.find(d=>d.id===id).name;broadcast('status',{...status(),trail:undefined});return prefs.value;});
@@ -360,7 +367,8 @@ ipcMain.handle('warning-demo',()=>{
 
 ipcMain.handle('measurement-settings',(_,c)=>{measurements.configure(c);syncRecording();return measurements.state();});
 
-function acceptSelected(p){activeLatest=p;activeTrail.push(p);if(activeTrail.length>7200)activeTrail.shift();}
+function acceptSelected(p){activeLatest=p;
+ if(recordingPolicy?.data.phase==='running'&&community?.state().onboarded)void community.coverage(p.fix);activeTrail.push(p);if(activeTrail.length>7200)activeTrail.shift();}
 function oebbPoint(t){const cx=context(),q=measurements.latest;return {type:'location',locationSource:'oebb',receivedAtMs:t.queriedAtMs,ageAtReceiptMs:0,clockUncertaintyMs:0,fix:{lat:t.lat,lon:t.lon,accuracyM:null,speedMps:t.speedKmh==null?null:t.speedKmh/3.6,isMock:false,timeMs:t.queriedAtMs},network:store.latest?.network||{},device:{name:'ÖBB-Bord-GPS'},train:t,internet:{...cx,attribution:'automatic',quality:matchesContext(q,cx)&&Date.now()-q.atMs<20000?q:null},sources:{phone:store.latest?{fix:store.latest.fix,receivedAtMs:store.latest.receivedAtMs}:null,oebb:t}};}
 async function journeyCommand(c){
  if(journeyBusy)throw Error('Eine Fahrtaktion läuft bereits.');journeyBusy=true;
